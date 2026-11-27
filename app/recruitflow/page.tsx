@@ -5,17 +5,18 @@ import { useMemo, useState } from 'react'
 type Analysis = {
   messageType: string
   confidence: string
-  evidence: string[]
+  hardEvidence: string[]
+  softEvidence: string[]
+  gaps: string[]
   suggestion: string
 }
 
 const demoAnalysis: Analysis = {
   messageType: '建议推进，待确认',
   confidence: '0.86',
-  evidence: [
-    '两位面试官认可候选人的表达与用户洞察',
-    '建议通过作业继续验证问题拆解能力',
-  ],
+  hardEvidence: ['具备 2 段 AI 产品相关实习经历', '有 RAG 项目与 Python 原型开发经历', '学历与岗位基本要求匹配'],
+  softEvidence: ['两位面试官认可表达与用户洞察', '能够基于追问调整方案，协作意愿较好'],
+  gaps: ['建议通过作业继续验证复杂问题拆解与优先级判断'],
   suggestion: '由 HR 确认通过后进入作业阶段，并自动创建 48 小时提交节点。',
 }
 
@@ -29,18 +30,40 @@ type Candidate = {
   score: number
   tags: string[]
   note: string
+  hardMetrics: { label: string; value: string; match: boolean }[]
   rejected?: boolean
+}
+
+type Review = {
+  id: number
+  interviewer: string
+  dimension: string
+  score: number
+  recommendation: '推荐推进' | '待讨论' | '不推荐'
+  evidence: string
+  time: string
 }
 
 const stageNames = ['简历入库', '群筛选', '群面', '作业', '专业面', 'CEO 面']
 
 const initialCandidates: Candidate[] = [
-  { id: 1, name: '李明远', role: 'AI 产品经理实习生', source: '企业微信', stage: 2, updated: '今天 14:20', score: 86, tags: ['表达清晰', '用户洞察'], note: '群面表现稳定，建议通过作业继续验证问题拆解能力。' },
-  { id: 2, name: '陈思雨', role: '算法工程师实习生', source: '招聘官网', stage: 3, updated: '今天 11:08', score: 91, tags: ['RAG', '工程实践'], note: '作业已发送，等待候选人于 48 小时内提交。' },
-  { id: 3, name: '周予安', role: 'AI 产品经理实习生', source: '企业微信群', stage: 1, updated: '今天 10:35', score: 78, tags: ['B 端经验', '待群筛'], note: '已完成简历解析，等待群内筛选结论。' },
-  { id: 4, name: '许嘉禾', role: '后端开发实习生', source: '内推', stage: 4, updated: '昨天 17:40', score: 88, tags: ['FastAPI', '系统设计'], note: '专业面已排期，等待面试官完成评价。' },
-  { id: 5, name: '王子航', role: 'AI 产品经理实习生', source: '招聘官网', stage: 2, updated: '昨天 15:20', score: 62, tags: ['转岗', '暂缓'], note: '本轮不推进，已保留人才库标签。', rejected: true },
+  { id: 1, name: '李明远', role: 'AI 产品经理实习生', source: '企业微信', stage: 2, updated: '今天 14:20', score: 86, tags: ['表达清晰', '用户洞察'], note: '群面表现稳定，建议通过作业继续验证问题拆解能力。', hardMetrics: [{ label: '学历', value: '计算机相关本科', match: true }, { label: '相关经历', value: '2 段 AI 产品实习', match: true }, { label: '技术能力', value: 'Python / RAG 项目', match: true }, { label: '到岗', value: '可实习 4 个月', match: true }] },
+  { id: 2, name: '陈思雨', role: '算法工程师实习生', source: '招聘官网', stage: 3, updated: '今天 11:08', score: 91, tags: ['RAG', '工程实践'], note: '作业已发送，等待候选人于 48 小时内提交。', hardMetrics: [{ label: '学历', value: '计算机硕士在读', match: true }, { label: '相关经历', value: 'LLM 工程项目', match: true }, { label: '技术能力', value: 'Python / PyTorch', match: true }, { label: '到岗', value: '可实习 6 个月', match: true }] },
+  { id: 3, name: '周予安', role: 'AI 产品经理实习生', source: '企业微信群', stage: 1, updated: '今天 10:35', score: 78, tags: ['B 端经验', '待群筛'], note: '已完成简历解析，等待群内筛选结论。', hardMetrics: [{ label: '学历', value: '经管本科', match: true }, { label: '相关经历', value: 'B 端产品项目', match: true }, { label: '技术能力', value: 'SQL / 原型工具', match: false }, { label: '到岗', value: '可实习 3 个月', match: true }] },
+  { id: 4, name: '许嘉禾', role: '后端开发实习生', source: '内推', stage: 4, updated: '昨天 17:40', score: 88, tags: ['FastAPI', '系统设计'], note: '专业面已排期，等待面试官完成评价。', hardMetrics: [{ label: '学历', value: '计算机本科', match: true }, { label: '相关经历', value: '后端开发实习', match: true }, { label: '技术能力', value: 'FastAPI / MySQL', match: true }, { label: '到岗', value: '可实习 6 个月', match: true }] },
+  { id: 5, name: '王子航', role: 'AI 产品经理实习生', source: '招聘官网', stage: 2, updated: '昨天 15:20', score: 62, tags: ['转岗', '暂缓'], note: '本轮不推进，已保留人才库标签。', hardMetrics: [{ label: '学历', value: '设计本科', match: true }, { label: '相关经历', value: '产品项目经历', match: false }, { label: '技术能力', value: '原型工具', match: true }, { label: '到岗', value: '可实习 2 个月', match: false }], rejected: true },
 ]
+
+const initialReviews: Record<number, Review[]> = {
+  1: [
+    { id: 1, interviewer: '张宁 · 产品负责人', dimension: '用户洞察', score: 4, recommendation: '推荐推进', evidence: '能将校园场景拆为用户、触点和验证假设，回答有结构。', time: '今天 14:12' },
+    { id: 2, interviewer: '陈舒 · HRBP', dimension: '表达协作', score: 4, recommendation: '推荐推进', evidence: '表达清晰，能接住追问；复杂问题拆解仍需通过作业验证。', time: '今天 14:18' },
+  ],
+  2: [{ id: 3, interviewer: '王晨 · 算法负责人', dimension: '工程能力', score: 5, recommendation: '推荐推进', evidence: 'RAG 评估思路完整，能说明重排和离线指标选择。', time: '昨天 15:42' }],
+  3: [],
+  4: [{ id: 4, interviewer: '刘骁 · 技术负责人', dimension: '问题拆解', score: 4, recommendation: '推荐推进', evidence: '可独立说明接口设计和异常处理方案。', time: '周一 10:28' }],
+  5: [{ id: 5, interviewer: '张宁 · 产品负责人', dimension: '岗位匹配', score: 2, recommendation: '不推荐', evidence: '项目经验与岗位当前方向匹配度不足。', time: '昨天 15:05' }],
+}
 
 export default function RecruitFlowPage() {
   const [newCount, setNewCount] = useState(28)
@@ -56,6 +79,12 @@ export default function RecruitFlowPage() {
   const [query, setQuery] = useState('')
   const [stageFilter, setStageFilter] = useState('全部阶段')
   const [toast, setToast] = useState('')
+  const [reviews, setReviews] = useState<Record<number, Review[]>>(initialReviews)
+  const [reviewer, setReviewer] = useState('HR 面试官')
+  const [dimension, setDimension] = useState('问题拆解')
+  const [reviewScore, setReviewScore] = useState('4')
+  const [recommendation, setRecommendation] = useState<Review['recommendation']>('推荐推进')
+  const [reviewEvidence, setReviewEvidence] = useState('')
 
   const selectedCandidate = candidates.find((candidate) => candidate.id === selectedId) ?? candidates[0]
   const filteredCandidates = useMemo(
@@ -84,6 +113,7 @@ export default function RecruitFlowPage() {
       score: 82,
       tags: ['自动解析', '待群筛'],
       note: '系统已从简历中提取基础信息，等待 HR 核验并进入群筛选。',
+      hardMetrics: [{ label: '学历', value: '计算机相关本科', match: true }, { label: '相关经历', value: '智能产品项目', match: true }, { label: '技术能力', value: 'Python / SQL', match: true }, { label: '到岗', value: '可实习 3 个月', match: true }],
     }
     setCandidates((items) => [candidate, ...items])
     setSelectedId(candidate.id)
@@ -91,6 +121,27 @@ export default function RecruitFlowPage() {
     setNewCount((value) => value + 1)
     setPendingCount((value) => value + 1)
     notify('已自动建档并同步到总表：林书言待进入群筛选。')
+  }
+
+  const submitReview = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!reviewEvidence.trim()) {
+      notify('请先填写至少一条可追溯的面评证据。')
+      return
+    }
+    const review: Review = {
+      id: Date.now(),
+      interviewer: reviewer.trim() || '匿名面试官',
+      dimension,
+      score: Number(reviewScore),
+      recommendation,
+      evidence: reviewEvidence.trim(),
+      time: '刚刚',
+    }
+    setReviews((items) => ({ ...items, [selectedCandidate.id]: [review, ...(items[selectedCandidate.id] ?? [])] }))
+    setReviewEvidence('')
+    setAnalysis(null)
+    notify(`已保存 ${selectedCandidate.name} 的面评，AI 建议可重新生成。`)
   }
 
   const rejectCandidate = () => {
@@ -113,7 +164,12 @@ export default function RecruitFlowPage() {
 
     if (!modelKey.trim()) {
       window.setTimeout(() => {
-        setAnalysis(demoAnalysis)
+        setAnalysis({
+          ...demoAnalysis,
+          hardEvidence: selectedCandidate.hardMetrics.map((item) => `${item.label}：${item.value}${item.match ? '（匹配）' : '（待核验）'}`),
+          softEvidence: (reviews[selectedCandidate.id] ?? []).map((item) => `${item.dimension} ${item.score}/5：${item.evidence}`),
+          gaps: selectedCandidate.hardMetrics.filter((item) => !item.match).map((item) => `${item.label}「${item.value}」与岗位要求存在差距，建议人工核验`).concat((reviews[selectedCandidate.id] ?? []).some((item) => item.score < 3) ? ['存在低分面评，建议先组织面试官校准结论'] : ['建议通过下一阶段继续验证实际交付能力']),
+        })
         setIsAnalyzing(false)
       }, 500)
       return
@@ -122,10 +178,11 @@ export default function RecruitFlowPage() {
     try {
       const prompt = [
         '你是招聘协作助手。根据以下材料只返回 JSON。',
-        '字段为 messageType、confidence、evidence、suggestion。',
+        '字段为 messageType、confidence、hardEvidence、softEvidence、gaps、suggestion。',
         '不得替代 HR 做录用决定。',
         `岗位：${selectedCandidate.role}。`,
-        `候选人：${selectedCandidate.name}。档案摘要：${selectedCandidate.note}`,
+        `候选人：${selectedCandidate.name}。简历硬性指标：${selectedCandidate.hardMetrics.map((item) => `${item.label}:${item.value}(${item.match ? '匹配' : '待核验'})`).join('；')}。`,
+        `面评软性指标：${(reviews[selectedCandidate.id] ?? []).map((item) => `${item.dimension}${item.score}/5，${item.recommendation}，证据：${item.evidence}`).join('；') || '暂无面评'}。`,
       ].join('\n')
 
       const response = await fetch(
@@ -162,7 +219,9 @@ export default function RecruitFlowPage() {
       setAnalysis({
         messageType: parsed.messageType ?? '待人工确认',
         confidence: parsed.confidence ?? '未提供',
-        evidence: parsed.evidence ?? [],
+        hardEvidence: parsed.hardEvidence ?? demoAnalysis.hardEvidence,
+        softEvidence: parsed.softEvidence ?? demoAnalysis.softEvidence,
+        gaps: parsed.gaps ?? demoAnalysis.gaps,
         suggestion: parsed.suggestion ?? '请由 HR 核对反馈后再决定。',
       })
     } catch {
@@ -347,12 +406,45 @@ export default function RecruitFlowPage() {
               </p>
             )}
           </article>
+
+          <article className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-semibold text-gray-900 dark:text-white">面评中心</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">面评必须包含评分和可追溯的行为证据，供 AI 归纳软性指标。</p>
+              </div>
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-200">{(reviews[selectedCandidate.id] ?? []).length} 条面评</span>
+            </div>
+
+            <div className="mt-5 space-y-3">
+              {(reviews[selectedCandidate.id] ?? []).length === 0 ? (
+                <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500 dark:bg-gray-900">暂无面评。录入后将成为 AI 的“软性指标”依据。</p>
+              ) : (reviews[selectedCandidate.id] ?? []).map((review) => (
+                <div key={review.id} className="rounded-lg border border-gray-100 p-4 dark:border-gray-700">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-gray-900 dark:text-white">{review.interviewer} <span className="font-normal text-gray-500">· {review.dimension}</span></p><div className="flex items-center gap-2"><span className="text-sm font-semibold text-blue-700 dark:text-blue-300">{review.score}/5</span><span className={review.recommendation === '推荐推进' ? 'rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700' : review.recommendation === '不推荐' ? 'rounded-full bg-rose-100 px-2 py-1 text-xs font-medium text-rose-700' : 'rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-700'}>{review.recommendation}</span></div></div>
+                  <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">“{review.evidence}”</p><p className="mt-2 text-xs text-gray-400">{review.time}</p>
+                </div>
+              ))}
+            </div>
+
+            <form onSubmit={submitReview} className="mt-5 rounded-xl border border-blue-100 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/20">
+              <h3 className="text-sm font-semibold text-blue-900 dark:text-blue-100">录入面评</h3>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <input value={reviewer} onChange={(event) => setReviewer(event.target.value)} aria-label="面试官" placeholder="面试官姓名 / 角色" className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-900" />
+                <select value={dimension} onChange={(event) => setDimension(event.target.value)} aria-label="评价维度" className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-900"><option>问题拆解</option><option>沟通表达</option><option>用户洞察</option><option>协作意识</option><option>学习敏捷度</option><option>工程能力</option></select>
+                <select value={reviewScore} onChange={(event) => setReviewScore(event.target.value)} aria-label="评分" className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-900"><option value="5">5 / 5</option><option value="4">4 / 5</option><option value="3">3 / 5</option><option value="2">2 / 5</option><option value="1">1 / 5</option></select>
+                <select value={recommendation} onChange={(event) => setRecommendation(event.target.value as Review['recommendation'])} aria-label="面评结论" className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-900"><option>推荐推进</option><option>待讨论</option><option>不推荐</option></select>
+              </div>
+              <textarea value={reviewEvidence} onChange={(event) => setReviewEvidence(event.target.value)} placeholder="写下具体行为、回答或事实依据（必填），例如：追问后能够重新拆解方案，并明确优先级判断。" className="mt-2 min-h-24 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm leading-6 outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-900" />
+              <div className="mt-3 flex items-center justify-between gap-3"><p className="text-xs text-blue-800/70 dark:text-blue-200/70">AI 仅从面评记录提取软性指标，不把简历能力混入主观判断。</p><button type="submit" className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700">保存面评</button></div>
+            </form>
+          </article>
         </div>
 
         <aside className="rounded-xl border border-violet-200 bg-violet-50 p-5 shadow-sm dark:border-violet-900 dark:bg-violet-950/30">
           <h2 className="font-semibold text-violet-900 dark:text-violet-100">✦ AI 反馈解读</h2>
           <p className="mt-2 text-sm text-violet-800/80 dark:text-violet-200/80">
-            从群面消息中区分正式结论和讨论意见，提炼证据并给出下一步建议。
+            硬性指标只从简历解析；软性指标只从面评提炼。两类证据不混用，避免把主观评价伪装成履历事实。
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button
@@ -368,6 +460,16 @@ export default function RecruitFlowPage() {
             >
               设置 Gemini Key
             </button>
+          </div>
+          <div className="mt-4 grid gap-3">
+            <div className="rounded-lg border border-violet-200 bg-white/80 p-3 dark:border-violet-900 dark:bg-violet-950/20">
+              <p className="text-xs font-semibold tracking-wide text-violet-700 dark:text-violet-300">硬性指标 · 简历提取</p>
+              <ul className="mt-2 space-y-1.5 text-xs leading-5 text-gray-700 dark:text-gray-200">{selectedCandidate.hardMetrics.map((item) => <li key={item.label} className="flex gap-2"><span className={item.match ? 'text-green-600' : 'text-amber-600'}>{item.match ? '✓' : '!'}</span><span><b>{item.label}</b>：{item.value}</span></li>)}</ul>
+            </div>
+            <div className="rounded-lg border border-violet-200 bg-white/80 p-3 dark:border-violet-900 dark:bg-violet-950/20">
+              <p className="text-xs font-semibold tracking-wide text-violet-700 dark:text-violet-300">软性指标 · 面评提取</p>
+              {(reviews[selectedCandidate.id] ?? []).length > 0 ? <ul className="mt-2 space-y-1.5 text-xs leading-5 text-gray-700 dark:text-gray-200">{(reviews[selectedCandidate.id] ?? []).map((item) => <li key={item.id}><b>{item.dimension}</b> {item.score}/5 · {item.recommendation}</li>)}</ul> : <p className="mt-2 text-xs leading-5 text-gray-500">暂无面评，AI 会明确提示“证据不足”，不会擅自判断软性能力。</p>}
+            </div>
           </div>
           {showModelInput && (
             <div className="mt-3 rounded-lg border border-violet-200 bg-white p-3">
@@ -393,10 +495,12 @@ export default function RecruitFlowPage() {
                 <span className="rounded-full bg-violet-100 px-2 py-1 text-xs font-semibold text-violet-700">{analysis.messageType}</span>
                 <span className="ml-1 text-xs text-gray-500">置信度 {analysis.confidence}</span>
               </p>
-              <h3 className="mt-4 font-semibold">归纳依据</h3>
-              <ul className="mt-2 list-disc space-y-1 pl-5">
-                {analysis.evidence.map((item) => <li key={item}>{item}</li>)}
-              </ul>
+              <h3 className="mt-4 font-semibold">硬性指标结论（简历）</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5">{analysis.hardEvidence.map((item) => <li key={item}>{item}</li>)}</ul>
+              <h3 className="mt-4 font-semibold">软性指标结论（面评）</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5">{analysis.softEvidence.length ? analysis.softEvidence.map((item) => <li key={item}>{item}</li>) : <li>暂无有效面评，暂不评价软性能力。</li>}</ul>
+              <h3 className="mt-4 font-semibold">待核验 / 风险项</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5">{analysis.gaps.map((item) => <li key={item}>{item}</li>)}</ul>
               <h3 className="mt-4 font-semibold">建议动作</h3>
               <p className="mt-1">{analysis.suggestion}</p>
             </div>
