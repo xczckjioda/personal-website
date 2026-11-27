@@ -8,6 +8,9 @@ type Analysis = {
   hardEvidence: string[]
   softEvidence: string[]
   gaps: string[]
+  advantages: string[]
+  weaknesses: string[]
+  decision: string
   suggestion: string
 }
 
@@ -17,8 +20,27 @@ const demoAnalysis: Analysis = {
   hardEvidence: ['具备 2 段 AI 产品相关实习经历', '有 RAG 项目与 Python 原型开发经历', '学历与岗位基本要求匹配'],
   softEvidence: ['两位面试官认可表达与用户洞察', '能够基于追问调整方案，协作意愿较好'],
   gaps: ['建议通过作业继续验证复杂问题拆解与优先级判断'],
+  advantages: ['简历硬性条件与岗位要求匹配', '面评中表达、用户洞察获得正向反馈'],
+  weaknesses: ['复杂问题拆解尚未有足够的面评证据'],
+  decision: '建议推进至作业阶段，由 HR 核对证据后确认。',
   suggestion: '由 HR 确认通过后进入作业阶段，并自动创建 48 小时提交节点。',
 }
+
+type SpeechRecognitionEvent = {
+  results: { length: number; [index: number]: { 0: { transcript: string } } }
+}
+
+type SpeechRecognitionLike = {
+  lang: string
+  interimResults: boolean
+  continuous: boolean
+  onresult: ((event: SpeechRecognitionEvent) => void) | null
+  onerror: (() => void) | null
+  onend: (() => void) | null
+  start: () => void
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike
 
 type Candidate = {
   id: number
@@ -85,6 +107,9 @@ export default function RecruitFlowPage() {
   const [reviewScore, setReviewScore] = useState('4')
   const [recommendation, setRecommendation] = useState<Review['recommendation']>('推荐推进')
   const [reviewEvidence, setReviewEvidence] = useState('')
+  const [remarks, setRemarks] = useState<Record<number, string>>({ 1: '建议作业重点观察：复杂问题拆解、优先级取舍和跨团队协作。' })
+  const [showRemarkWindow, setShowRemarkWindow] = useState(false)
+  const [isListening, setIsListening] = useState(false)
 
   const selectedCandidate = candidates.find((candidate) => candidate.id === selectedId) ?? candidates[0]
   const filteredCandidates = useMemo(
@@ -144,6 +169,28 @@ export default function RecruitFlowPage() {
     notify(`已保存 ${selectedCandidate.name} 的面评，AI 建议可重新生成。`)
   }
 
+  const startVoiceInput = () => {
+    const voiceWindow = window as typeof window & { SpeechRecognition?: SpeechRecognitionConstructor; webkitSpeechRecognition?: SpeechRecognitionConstructor }
+    const Recognition = voiceWindow.SpeechRecognition ?? voiceWindow.webkitSpeechRecognition
+    if (!Recognition) {
+      notify('当前浏览器不支持语音转文字，请使用 Chrome 或 Edge，或改为手动输入。')
+      return
+    }
+    const recognition = new Recognition()
+    recognition.lang = 'zh-CN'
+    recognition.interimResults = false
+    recognition.continuous = false
+    recognition.onresult = (event) => {
+      let transcript = ''
+      for (let index = 0; index < event.results.length; index += 1) transcript += event.results[index][0].transcript
+      setReviewEvidence((value) => `${value}${value ? ' ' : ''}${transcript}`)
+    }
+    recognition.onerror = () => notify('语音识别未完成，请检查麦克风权限后重试。')
+    recognition.onend = () => setIsListening(false)
+    setIsListening(true)
+    recognition.start()
+  }
+
   const rejectCandidate = () => {
     if (selectedCandidate.rejected) return
     setCandidates((items) => items.map((candidate) => candidate.id === selectedCandidate.id ? { ...candidate, rejected: true, updated: '刚刚', note: 'HR 已确认本轮不推进；候选人记录保留在人才库。' } : candidate))
@@ -169,6 +216,9 @@ export default function RecruitFlowPage() {
           hardEvidence: selectedCandidate.hardMetrics.map((item) => `${item.label}：${item.value}${item.match ? '（匹配）' : '（待核验）'}`),
           softEvidence: (reviews[selectedCandidate.id] ?? []).map((item) => `${item.dimension} ${item.score}/5：${item.evidence}`),
           gaps: selectedCandidate.hardMetrics.filter((item) => !item.match).map((item) => `${item.label}「${item.value}」与岗位要求存在差距，建议人工核验`).concat((reviews[selectedCandidate.id] ?? []).some((item) => item.score < 3) ? ['存在低分面评，建议先组织面试官校准结论'] : ['建议通过下一阶段继续验证实际交付能力']),
+          advantages: selectedCandidate.hardMetrics.filter((item) => item.match).slice(0, 2).map((item) => `${item.label}符合要求：${item.value}`).concat((reviews[selectedCandidate.id] ?? []).filter((item) => item.score >= 4).slice(0, 2).map((item) => `${item.dimension}获得 ${item.score}/5 正向面评`)),
+          weaknesses: selectedCandidate.hardMetrics.filter((item) => !item.match).map((item) => `${item.label}仍需核验`).concat((reviews[selectedCandidate.id] ?? []).filter((item) => item.score < 3).map((item) => `${item.dimension}面评偏弱`)).concat((reviews[selectedCandidate.id] ?? []).length === 0 ? ['暂无面评，软性能力证据不足'] : []),
+          decision: selectedCandidate.rejected ? '建议本轮不推进，保留人才库并补充未来岗位标签。' : selectedCandidate.score >= 80 ? '建议推进，需由 HR 根据证据完成最终确认。' : '建议补充核验后再决定是否推进。',
         })
         setIsAnalyzing(false)
       }, 500)
@@ -178,7 +228,7 @@ export default function RecruitFlowPage() {
     try {
       const prompt = [
         '你是招聘协作助手。根据以下材料只返回 JSON。',
-        '字段为 messageType、confidence、hardEvidence、softEvidence、gaps、suggestion。',
+        '字段为 messageType、confidence、hardEvidence、softEvidence、gaps、advantages、weaknesses、decision、suggestion。',
         '不得替代 HR 做录用决定。',
         `岗位：${selectedCandidate.role}。`,
         `候选人：${selectedCandidate.name}。简历硬性指标：${selectedCandidate.hardMetrics.map((item) => `${item.label}:${item.value}(${item.match ? '匹配' : '待核验'})`).join('；')}。`,
@@ -222,6 +272,9 @@ export default function RecruitFlowPage() {
         hardEvidence: parsed.hardEvidence ?? demoAnalysis.hardEvidence,
         softEvidence: parsed.softEvidence ?? demoAnalysis.softEvidence,
         gaps: parsed.gaps ?? demoAnalysis.gaps,
+        advantages: parsed.advantages ?? demoAnalysis.advantages,
+        weaknesses: parsed.weaknesses ?? demoAnalysis.weaknesses,
+        decision: parsed.decision ?? demoAnalysis.decision,
         suggestion: parsed.suggestion ?? '请由 HR 核对反馈后再决定。',
       })
     } catch {
@@ -313,13 +366,14 @@ export default function RecruitFlowPage() {
             </div>
 
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[650px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[780px] border-collapse text-left text-sm">
                 <thead className="border-y border-gray-100 bg-gray-50 text-xs text-gray-500 dark:border-gray-700 dark:bg-gray-900">
                   <tr>
                     <th className="px-3 py-2 font-medium">候选人</th>
                     <th className="px-3 py-2 font-medium">投递岗位</th>
                     <th className="px-3 py-2 font-medium">当前阶段</th>
                     <th className="px-3 py-2 font-medium">AI 关注度</th>
+                    <th className="px-3 py-2 font-medium">人才评价 / 备注</th>
                     <th className="px-3 py-2 font-medium">更新时间</th>
                   </tr>
                 </thead>
@@ -334,6 +388,7 @@ export default function RecruitFlowPage() {
                       <td className="px-3 py-3"><p>{candidate.role}</p><p className="mt-1 text-xs text-gray-500">{candidate.source}</p></td>
                       <td className="px-3 py-3"><span className={candidate.rejected ? 'rounded-full bg-rose-100 px-2 py-1 text-xs font-semibold text-rose-700' : 'rounded-full bg-violet-100 px-2 py-1 text-xs font-semibold text-violet-700'}>{candidate.rejected ? '本轮不推进' : stageNames[candidate.stage]}</span></td>
                       <td className="px-3 py-3 font-semibold text-blue-700 dark:text-blue-300">{candidate.score}<span className="font-normal text-gray-400"> / 100</span></td>
+                      <td className="px-3 py-3"><button onClick={(event) => { event.stopPropagation(); setSelectedId(candidate.id); setShowRemarkWindow(true) }} className="rounded-md border border-blue-200 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300">查看 / 编辑</button></td>
                       <td className="px-3 py-3 text-gray-500">{candidate.updated}</td>
                     </tr>
                   ))}
@@ -436,7 +491,7 @@ export default function RecruitFlowPage() {
                 <select value={recommendation} onChange={(event) => setRecommendation(event.target.value as Review['recommendation'])} aria-label="面评结论" className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-900"><option>推荐推进</option><option>待讨论</option><option>不推荐</option></select>
               </div>
               <textarea value={reviewEvidence} onChange={(event) => setReviewEvidence(event.target.value)} placeholder="写下具体行为、回答或事实依据（必填），例如：追问后能够重新拆解方案，并明确优先级判断。" className="mt-2 min-h-24 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm leading-6 outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-900" />
-              <div className="mt-3 flex items-center justify-between gap-3"><p className="text-xs text-blue-800/70 dark:text-blue-200/70">AI 仅从面评记录提取软性指标，不把简历能力混入主观判断。</p><button type="submit" className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700">保存面评</button></div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><button type="button" onClick={startVoiceInput} disabled={isListening} className="rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-blue-800 dark:bg-gray-900 dark:text-blue-300">{isListening ? '● 正在听写…' : '🎙 语音输入'}</button><p className="text-xs text-blue-800/70 dark:text-blue-200/70">语音仅在浏览器本地识别后写入输入框。</p></div><button type="submit" className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700">保存面评</button></div>
             </form>
           </article>
         </div>
@@ -495,6 +550,8 @@ export default function RecruitFlowPage() {
                 <span className="rounded-full bg-violet-100 px-2 py-1 text-xs font-semibold text-violet-700">{analysis.messageType}</span>
                 <span className="ml-1 text-xs text-gray-500">置信度 {analysis.confidence}</span>
               </p>
+              <div className="mt-4 rounded-lg border border-violet-200 bg-white/80 p-3 dark:border-violet-900 dark:bg-violet-950/30"><h3 className="font-semibold text-violet-900 dark:text-violet-100">决策建议</h3><p className="mt-1 leading-6">{analysis.decision}</p></div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-lg bg-green-50 p-3 dark:bg-green-950/30"><h3 className="font-semibold text-green-800 dark:text-green-200">优势</h3><ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5">{analysis.advantages.map((item) => <li key={item}>{item}</li>)}</ul></div><div className="rounded-lg bg-amber-50 p-3 dark:bg-amber-950/30"><h3 className="font-semibold text-amber-800 dark:text-amber-200">劣势 / 待补证据</h3><ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5">{analysis.weaknesses.length ? analysis.weaknesses.map((item) => <li key={item}>{item}</li>) : <li>暂未发现明确劣势，仍需人工确认。</li>}</ul></div></div>
               <h3 className="mt-4 font-semibold">硬性指标结论（简历）</h3>
               <ul className="mt-2 list-disc space-y-1 pl-5">{analysis.hardEvidence.map((item) => <li key={item}>{item}</li>)}</ul>
               <h3 className="mt-4 font-semibold">软性指标结论（面评）</h3>
@@ -510,6 +567,18 @@ export default function RecruitFlowPage() {
           </p>
         </aside>
       </div>
+      {showRemarkWindow && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label="人才评价与备注">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900">
+            <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold tracking-wide text-blue-600">TALENT REVIEW</p><h2 className="mt-1 text-xl font-semibold">{selectedCandidate.name} · 人才评价 / 备注</h2><p className="mt-1 text-sm text-gray-500">独立维护 HR 备注、人才库标签和后续跟进建议。</p></div><button onClick={() => setShowRemarkWindow(false)} className="rounded-lg px-2 py-1 text-xl text-gray-500 transition-colors hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="关闭窗口">×</button></div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3"><div className="rounded-lg bg-blue-50 p-3 dark:bg-blue-950/30"><p className="text-xs text-blue-700 dark:text-blue-300">AI 关注度</p><p className="mt-1 text-xl font-semibold">{selectedCandidate.score} / 100</p></div><div className="rounded-lg bg-violet-50 p-3 dark:bg-violet-950/30"><p className="text-xs text-violet-700 dark:text-violet-300">当前阶段</p><p className="mt-1 font-semibold">{selectedCandidate.rejected ? '本轮不推进' : stageNames[selectedCandidate.stage]}</p></div><div className="rounded-lg bg-green-50 p-3 dark:bg-green-950/30"><p className="text-xs text-green-700 dark:text-green-300">面评数量</p><p className="mt-1 text-xl font-semibold">{(reviews[selectedCandidate.id] ?? []).length}</p></div></div>
+            <div className="mt-5"><h3 className="font-semibold">人才评价摘要</h3><p className="mt-2 rounded-lg bg-gray-50 p-3 text-sm leading-6 text-gray-600 dark:bg-gray-800 dark:text-gray-300">{selectedCandidate.note}</p></div>
+            <label className="mt-5 block text-sm font-semibold" htmlFor="talent-remarks">HR 备注 / 后续动作</label>
+            <textarea id="talent-remarks" value={remarks[selectedCandidate.id] ?? ''} onChange={(event) => setRemarks((items) => ({ ...items, [selectedCandidate.id]: event.target.value }))} placeholder="例如：下轮重点追问……；适合纳入哪类人才池……" className="mt-2 min-h-32 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm leading-6 outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-950" />
+            <div className="mt-5 flex justify-end gap-3"><button onClick={() => setShowRemarkWindow(false)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200">取消</button><button onClick={() => { setShowRemarkWindow(false); notify(`已保存 ${selectedCandidate.name} 的人才评价与备注。`) }} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">保存备注</button></div>
+          </div>
+        </div>
+      )}
       {toast && (
         <div role="status" className="fixed bottom-6 left-1/2 z-50 w-[min(92vw,560px)] -translate-x-1/2 rounded-xl bg-gray-900 px-4 py-3 text-center text-sm text-white shadow-xl">
           {toast}
