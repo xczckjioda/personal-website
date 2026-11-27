@@ -11,16 +11,16 @@ import { baseUrl } from './sitemap'
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
   title: {
-    default: 'Jiamu Cheng - Portfolio',
-    template: '%s | Jiamu Cheng',
+    default: '程嘉沐｜AI Agent & RAG Engineer',
+    template: '%s | 程嘉沐',
   },
-  description: 'Portfolio of Jiamu Cheng, Master of Computer Science student specializing in Agent Development and AI Engineering.',
+  description: '程嘉沐的个人作品集：AI Agent、RAG、具身智能与 AI 工程实践。',
   openGraph: {
-    title: 'Jiamu Cheng - Portfolio',
-    description: 'Portfolio of Jiamu Cheng, Master of Computer Science student specializing in Agent Development and AI Engineering.',
+    title: '程嘉沐｜AI Agent & RAG Engineer',
+    description: 'AI Agent、RAG、具身智能与 AI 工程实践。',
     url: baseUrl,
-    siteName: 'Jiamu Cheng Portfolio',
-    locale: 'en_US',
+    siteName: '程嘉沐的个人作品集',
+    locale: 'zh_CN',
     type: 'website',
   },
   robots: {
@@ -45,7 +45,7 @@ export default function RootLayout({
 }) {
   return (
     <html
-      lang="en"
+      lang="zh-CN"
       className={cx(
         'text-black bg-white dark:text-white dark:bg-black',
         GeistSans.variable,

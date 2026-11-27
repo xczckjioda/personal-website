@@ -1,167 +1,69 @@
-'use client'
+import Link from 'next/link'
 
-import { useState } from 'react'
+const skills = [
+  { title: 'Agent & RAG', items: ['LangGraph', 'MCP', 'Tool Calling', 'RAG', 'Query Rewrite', 'RRF', 'Cross-Encoder', 'Ragas'] },
+  { title: 'AI Engineering', items: ['Python', 'FastAPI', 'Pydantic', 'MySQL', 'Async Tasks', 'State Machine', 'Unit Tests'] },
+  { title: 'Model & Embodied AI', items: ['PyTorch', 'LLM Inference', 'Streaming ASR/TTS', 'MuJoCo', 'Computer Vision', 'GeoTIFF'] },
+]
 
-const content = {
-  en: {
-    hero: {
-      name: 'Jiamu Cheng',
-      title: 'Master of Computer Science student at the University of Sydney',
-      focus: 'Agent Development / RAG / AI Engineering'
-    },
-    about: {
-      title: 'About Me',
-      text: 'I am a passionate computer science student specializing in AI engineering and agent development. With a strong foundation in machine learning and software engineering, I focus on building intelligent systems that can understand and interact with the world.'
-    },
-    skills: {
-      title: 'Skills',
-      list: ['Python', 'JavaScript/TypeScript', 'React', 'Node.js', 'Machine Learning', 'RAG Systems', 'Agent Development']
-    },
-    projects: {
-      title: 'Projects',
-      items: [
-        { name: 'Document QA Assistant', description: 'An AI-powered assistant for answering questions from documents using RAG technology.' },
-        { name: 'Job Application Agent', description: 'An automated agent that helps with job applications and resume optimization.' },
-        { name: 'Embodied AI / Agent Workflow Project', description: 'A project exploring embodied AI agents and workflow automation.' }
-      ]
-    },
-    resume: {
-      title: 'Resume',
-      button: 'Download Resume'
-    },
-    contact: {
-      title: 'Contact',
-      github: 'GitHub: placeholder',
-      email: 'Email: placeholder',
-      wechat: 'WeChat: placeholder'
-    }
-  },
-  zh: {
-    hero: {
-      name: '程嘉沐',
-      title: '悉尼大学计算机科学硕士生',
-      focus: '智能代理开发 / RAG / AI 工程'
-    },
-    about: {
-      title: '关于我',
-      text: '我是一名充满热情的计算机科学学生，专注于AI工程和智能代理开发。我在机器学习和软件工程方面有着扎实的基础，致力于构建能够理解和与世界互动的智能系统。'
-    },
-    skills: {
-      title: '技能',
-      list: ['Python', 'JavaScript/TypeScript', 'React', 'Node.js', '机器学习', 'RAG系统', '智能代理开发']
-    },
-    projects: {
-      title: '项目',
-      items: [
-        { name: '文档问答助手', description: '使用RAG技术为文档提供AI驱动的问答助手。' },
-        { name: '求职申请代理', description: '自动化代理，帮助求职申请和简历优化。' },
-        { name: '具身AI / 代理工作流项目', description: '探索具身AI代理和工作流自动化的项目。' }
-      ]
-    },
-    resume: {
-      title: '简历',
-      button: '下载简历'
-    },
-    contact: {
-      title: '联系方式',
-      github: 'GitHub: placeholder',
-      email: '邮箱: placeholder',
-      wechat: '微信: placeholder'
-    }
-  }
+const experiences = [
+  { time: '2026.09 — 至今', company: '浙江灵盾智能科技', role: '算法实习生', description: '面向无人机正射影像的多时相变化检测：将 AnyChange 与 Qwen 组合为两阶段流程，在 MetaX C500 完成推理，输出可追溯的结构化目标、变化类型与置信度结果。' },
+  { time: '2026.07 — 2026.09', company: '第四范式', role: '具身 AI Agent 开发实习生', description: '为 PhanthyMotus 接入 G1、T800、M20Pro 等具身设备 MCP 工具；处理异步任务 ID、回调、IMU 姿态与安全状态，沉淀 20+ 工具，约 10 项能力合并至上游。' },
+  { time: '2026.04 — 2026.07', company: '米果智能科技', role: 'Agent 实习生', description: '优化家庭语音机器人流式 TTS 与打断链路：首句时延降低 28%，ASR 覆盖率达 96%+；结合记忆与问答链路，使记忆问答准确率由 45% 提升至 67%。' },
+  { time: '2026.02 — 2026.04', company: 'Architecture Matrix', role: '开发实习生', description: '整合任务清单、Codex 与 GitHub 数据，构建人机协作效能评估；基于 H3 的地理空间检索将远程召回提升 38%。' },
+]
+
+const projects = [
+  { title: '多智能体面试系统', tag: 'LangGraph · FastAPI · RAG', description: '拆分企业研究、岗位匹配、简历解析与模拟面试模块；通过查询改写、召回/重排和引用溯源提升回答可靠性，并使用 Ragas 与人工复核评估效果。', href: '/recruitflow', action: '查看 RecruitFlow 案例 →' },
+  { title: '脑机接口智能机械臂交互', tag: 'Embodied AI · VLA · MuJoCo', description: '作为项目负责人，与浙江大学协作探索“脑电意图—Agent—VLA 规划—机械臂”的闭环；以状态机和置信度门控保障仿真与实机交互安全。' },
+  { title: '时序遥感变化检测', tag: 'AnyChange · Qwen · Vision', description: '建立多时相正射影像分析工作流，从候选变化区域到语言模型复核，产出可被业务方读取的目标、变化与置信度信息。' },
+]
+
+function SectionTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
+  return <div className="mb-8"><p className="mb-2 text-sm font-medium tracking-[0.18em] text-blue-600 uppercase dark:text-blue-400">{eyebrow}</p><h2 className="text-2xl font-semibold tracking-tight text-neutral-900 md:text-3xl dark:text-white">{title}</h2>{children}</div>
 }
 
 export default function Page() {
-  const [lang, setLang] = useState<'en' | 'zh'>('zh')
-
-  const t = content[lang]
-
   return (
-    <section className="px-4 md:px-8 lg:px-12">
-      {/* Language Switch */}
-      <div className="flex justify-end mb-8">
-        <button
-          onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
-          className="px-4 py-2 bg-gray-200 dark:bg-gray-700 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
-        >
-          {lang === 'zh' ? 'EN' : '中文'}
-        </button>
-      </div>
-
-      {/* Hero */}
-      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-900 rounded-xl p-8 md:p-12 mb-12">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
-          <div className="lg:w-2/3">
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4 text-gray-900 dark:text-white">{t.hero.name}</h1>
-            <p className="text-lg md:text-xl text-gray-600 dark:text-gray-300 mb-2">{t.hero.title}</p>
-            <p className="text-base md:text-lg text-gray-500 dark:text-gray-400">{t.hero.focus}</p>
-          </div>
-          <div className="lg:w-1/3 mt-8 lg:mt-0 flex justify-center">
-            {/* Placeholder for profile image */}
-            <div className="w-32 h-32 md:w-40 md:h-40 bg-gray-300 dark:bg-gray-600 rounded-full flex items-center justify-center">
-              <span className="text-gray-500 dark:text-gray-400">Photo</span>
-            </div>
-          </div>
+    <section className="pb-10">
+      <div className="relative overflow-hidden rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-cyan-50 px-6 py-12 md:px-10 md:py-16 dark:border-neutral-800 dark:from-neutral-900 dark:via-neutral-950 dark:to-slate-900">
+        <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-300/30 blur-3xl dark:bg-blue-700/20" />
+        <div className="relative max-w-3xl">
+          <p className="mb-4 text-sm font-medium tracking-[0.2em] text-blue-700 uppercase dark:text-blue-300">AI Agent · RAG · Embodied Intelligence</p>
+          <h1 className="text-4xl font-semibold tracking-tight text-neutral-950 md:text-6xl dark:text-white">程嘉沐</h1>
+          <p className="mt-4 text-lg text-neutral-700 md:text-xl dark:text-neutral-300">悉尼大学计算机科学硕士生 · 2027 届</p>
+          <p className="mt-6 max-w-2xl leading-7 text-neutral-600 dark:text-neutral-400">专注于将大模型能力落进真实业务：从 Agent 工作流与 RAG 评估，到语音机器人、具身设备控制和视觉分析。我习惯把模糊需求拆成可验证、可迭代的工程系统。</p>
+          <div className="mt-8 flex flex-wrap gap-3"><a href="mailto:3386799661@qq.com" className="rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 dark:bg-white dark:text-black dark:hover:bg-blue-100">联系我</a><a href="#projects" className="rounded-full border border-neutral-300 px-5 py-2.5 text-sm font-medium text-neutral-800 transition-colors hover:border-blue-400 hover:text-blue-700 dark:border-neutral-700 dark:text-neutral-200">查看项目</a></div>
         </div>
       </div>
 
-      {/* About Me */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-8 mb-12 shadow-sm">
-        <h2 className="text-2xl md:text-3xl font-semibold mb-6 text-gray-900 dark:text-white">{t.about.title}</h2>
-        <p className="text-gray-700 dark:text-gray-300 text-base md:text-lg leading-relaxed">{t.about.text}</p>
+      <div className="grid gap-4 py-12 md:grid-cols-3">
+        <div className="rounded-2xl border border-neutral-200 p-5 dark:border-neutral-800"><p className="text-3xl font-semibold">5+</p><p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">AI / Agent 工程项目与实习</p></div>
+        <div className="rounded-2xl border border-neutral-200 p-5 dark:border-neutral-800"><p className="text-3xl font-semibold">20+</p><p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">具身设备 MCP 工具沉淀</p></div>
+        <div className="rounded-2xl border border-neutral-200 p-5 dark:border-neutral-800"><p className="text-3xl font-semibold">38%</p><p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">地理空间检索远程召回提升</p></div>
       </div>
 
-      {/* Skills */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-8 mb-12 shadow-sm">
-        <h2 className="text-2xl md:text-3xl font-semibold mb-6 text-gray-900 dark:text-white">{t.skills.title}</h2>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {t.skills.list.map((skill, index) => (
-            <div key={index} className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 text-center">
-              <span className="text-blue-800 dark:text-blue-200 font-medium">{skill}</span>
-            </div>
-          ))}
-        </div>
+      <div className="border-t border-neutral-200 py-12 dark:border-neutral-800">
+        <SectionTitle eyebrow="Profile" title="我在做什么"><p className="mt-3 max-w-3xl leading-7 text-neutral-600 dark:text-neutral-400">目标方向为大模型应用开发与 Agent 工程。除了模型能力，更关注任务编排、工具调用、评测闭环与交付稳定性。</p></SectionTitle>
+        <div className="grid gap-4 md:grid-cols-3">{skills.map((group) => <div key={group.title} className="rounded-2xl bg-neutral-50 p-5 dark:bg-neutral-900"><h3 className="font-medium">{group.title}</h3><div className="mt-4 flex flex-wrap gap-2">{group.items.map((item) => <span key={item} className="rounded-md bg-white px-2.5 py-1 text-xs text-neutral-700 ring-1 ring-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:ring-neutral-700">{item}</span>)}</div></div>)}</div>
       </div>
 
-      {/* Projects */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-8 mb-12 shadow-sm">
-        <h2 className="text-2xl md:text-3xl font-semibold mb-6 text-gray-900 dark:text-white">{t.projects.title}</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          {t.projects.items.map((project, index) => (
-            <div key={index} className="bg-gray-50 dark:bg-gray-700 rounded-lg p-6 border border-gray-200 dark:border-gray-600 hover:shadow-md transition-shadow">
-              <h3 className="text-lg md:text-xl font-semibold mb-3 text-gray-900 dark:text-white">{project.name}</h3>
-              <p className="text-gray-600 dark:text-gray-400 text-sm md:text-base">{project.description}</p>
-            </div>
-          ))}
-        </div>
+      <div id="projects" className="border-t border-neutral-200 py-12 dark:border-neutral-800">
+        <SectionTitle eyebrow="Selected Work" title="项目实践" />
+        <div className="grid gap-5 md:grid-cols-3">{projects.map((project) => <article key={project.title} className="flex min-h-64 flex-col rounded-2xl border border-neutral-200 p-6 transition-transform hover:-translate-y-1 dark:border-neutral-800"><p className="text-xs font-medium text-blue-600 dark:text-blue-400">{project.tag}</p><h3 className="mt-3 text-xl font-semibold">{project.title}</h3><p className="mt-3 flex-1 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{project.description}</p>{project.href && <Link href={project.href} className="mt-5 text-sm font-medium text-blue-700 hover:underline dark:text-blue-400">{project.action}</Link>}</article>)}</div>
       </div>
 
-      {/* Resume */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-8 mb-12 shadow-sm text-center">
-        <h2 className="text-2xl md:text-3xl font-semibold mb-6 text-gray-900 dark:text-white">{t.resume.title}</h2>
-        <a
-          href="/resume.pdf"
-          className="inline-block px-8 py-4 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors text-lg font-medium"
-        >
-          {t.resume.button}
-        </a>
+      <div className="border-t border-neutral-200 py-12 dark:border-neutral-800">
+        <SectionTitle eyebrow="Experience" title="实习经历" />
+        <div className="divide-y divide-neutral-200 dark:divide-neutral-800">{experiences.map((item) => <article key={item.company} className="grid gap-3 py-6 md:grid-cols-[170px_1fr]"><p className="text-sm text-neutral-500 dark:text-neutral-500">{item.time}</p><div><h3 className="font-medium text-neutral-900 dark:text-white">{item.company} <span className="font-normal text-neutral-500">· {item.role}</span></h3><p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{item.description}</p></div></article>)}</div>
       </div>
 
-      {/* Contact */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl p-8 mb-12 shadow-sm">
-        <h2 className="text-2xl md:text-3xl font-semibold mb-6 text-gray-900 dark:text-white">{t.contact.title}</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="text-center">
-            <p className="text-gray-700 dark:text-gray-300 font-medium">{t.contact.github}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-gray-700 dark:text-gray-300 font-medium">{t.contact.email}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-gray-700 dark:text-gray-300 font-medium">{t.contact.wechat}</p>
-          </div>
-        </div>
+      <div className="border-t border-neutral-200 py-12 dark:border-neutral-800">
+        <SectionTitle eyebrow="Education" title="教育背景" />
+        <div className="grid gap-4 md:grid-cols-2"><div className="rounded-2xl bg-neutral-50 p-6 dark:bg-neutral-900"><p className="text-sm text-neutral-500">2025.02 — 2027.06</p><h3 className="mt-2 font-medium">悉尼大学 · 计算机科学与技术硕士</h3><p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">GPA 3.5 / 4.0，专业前 5%；课程覆盖深度学习、大语言模型与智能体系统。</p></div><div className="rounded-2xl bg-neutral-50 p-6 dark:bg-neutral-900"><p className="text-sm text-neutral-500">2020.09 — 2024.06</p><h3 className="mt-2 font-medium">杭州电子科技大学 · 电气工程及其自动化学士</h3><p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">GPA 3.2，专业前 20%；获优秀学生干部、奖学金等荣誉。</p></div></div>
       </div>
+
+      <div className="rounded-3xl bg-neutral-900 px-7 py-10 text-white md:px-10"><p className="text-sm tracking-[0.18em] text-blue-300 uppercase">Let&apos;s build</p><h2 className="mt-3 text-2xl font-semibold md:text-3xl">如果你正在做 Agent 或 AI 产品，欢迎交流。</h2><a href="mailto:3386799661@qq.com" className="mt-6 inline-block rounded-full bg-white px-5 py-2.5 text-sm font-medium text-neutral-900 transition-colors hover:bg-blue-100">3386799661@qq.com</a></div>
     </section>
   )
 }
